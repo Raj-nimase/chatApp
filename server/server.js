@@ -1,7 +1,9 @@
-const express = require("express");
-const http = require("http");
-const { Server } = require("socket.io");
-const cors = require("cors");
+import express from "express";
+import http from "http";
+import cors from "cors";
+import { Server } from "socket.io";
+import { connectDB } from "./db.js";
+import { Message } from "./models/Message.js";
 
 const app = express();
 app.use(cors());
@@ -13,12 +15,22 @@ const io = new Server(server, {
 
 const users = {}; // socket.id -> username
 
-io.on("connection", (socket) => {
+// 🔌 connect database
+connectDB();
+
+io.on("connection", async (socket) => {
   console.log("🟢 connected:", socket.id);
+
+  // Send last 50 messages from DB
+  const recentMessages = await Message.find()
+    .sort({ createdAt: 1 })
+    .limit(50)
+    .lean();
+
+  socket.emit("chat_history", recentMessages);
 
   socket.on("join", (username) => {
     users[socket.id] = username;
-    console.log("👤 join:", username);
 
     io.emit(
       "users_update",
@@ -26,15 +38,19 @@ io.on("connection", (socket) => {
     );
   });
 
-  socket.on("send_message", (msg) => {
-    console.log("💬", msg);
-    io.emit("receive_message", msg);
+  socket.on("send_message", async ({ user, text }) => {
+    // 💾 save to MongoDB
+    const saved = await Message.create({ user, text });
+
+    io.emit("receive_message", {
+      user: saved.user,
+      text: saved.text,
+      createdAt: saved.createdAt,
+    });
   });
 
   socket.on("disconnect", () => {
     delete users[socket.id];
-    console.log("🔴 disconnected:", socket.id);
-
     io.emit(
       "users_update",
       Object.entries(users).map(([id, name]) => ({ id, name }))

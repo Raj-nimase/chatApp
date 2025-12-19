@@ -20,9 +20,14 @@ export default function App() {
     socket.connect();
 
     socket.on("users_update", setUsers);
-    socket.on("receive_message", (msg) =>
-      setMessages((prev) => [...prev, msg])
-    );
+
+    socket.on("chat_history", (history) => {
+      setMessages(history); // 👈 from DB
+    });
+
+    socket.on("receive_message", (msg) => {
+      setMessages((prev) => [...prev, msg]);
+    });
 
     return () => {
       socket.off();
@@ -78,10 +83,7 @@ export default function App() {
       {/* Users (stories-style) */}
       <div className="px-4 py-3 flex gap-4 overflow-x-auto bg-white border-b">
         {users.map((u) => (
-          <div
-            key={u.id}
-            className="flex flex-col items-center gap-1 shrink-0"
-          >
+          <div key={u.id} className="flex flex-col items-center gap-1 shrink-0">
             <div className="w-12 h-12 rounded-full bg-linear-to-br from-blue-400 to-indigo-500 text-white flex items-center justify-center font-semibold shadow">
               {u.name[0].toUpperCase()}
             </div>
